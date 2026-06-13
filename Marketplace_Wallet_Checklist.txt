@@ -1,0 +1,129 @@
+
+MARKETPLACE WALLET IMPLEMENTATION CHECKLIST
+===========================================
+
+1. DATABASE STRUCTURE
+---------------------
+[+] Wallet table created
+[+] WalletTransaction table created
+[+] WithdrawalRequest table created
+[+] Enums defined (TransactionType, TransactionStatus, WithdrawalStatus)
+[+] Proper relations added
+[ ] Indexes added for performance
+[ ] Decimal type used for all money fields
+[ ] All balance updates wrapped in DB transactions
+
+
+2. ORDER → ESCROW FLOW
+----------------------
+[ ] Buyer payment stored in Payment table
+[ ] Order marked as PAID
+[ ] Seller amount calculated correctly
+[ ] Platform commission calculated
+[ ] Stripe fee stored separately
+[ ] Order payoutStatus = HELD
+[ ] Clearance period field added (releaseAt)
+
+
+3. CLEARANCE LOGIC (ESCROW RELEASE)
+-----------------------------------
+[ ] Cron job created
+[ ] Finds orders where releaseAt <= now
+[ ] Checks payoutStatus = HELD
+[ ] Credits seller wallet
+[ ] Creates WalletTransaction (CREDIT)
+[ ] Updates order payoutStatus = RELEASED
+[ ] Wrapped in DB transaction
+[ ] Handles duplicate execution safely
+
+
+4. WALLET API (SELLER)
+----------------------
+[ ] Get wallet balance endpoint
+[ ] Get wallet transaction history endpoint
+[ ] Pagination added
+[ ] Filtering by type (credit/debit)
+[ ] Filtering by date
+
+
+5. WITHDRAWAL SYSTEM
+--------------------
+[ ] Seller can request withdrawal
+[ ] Validation: amount > 0
+[ ] Validation: availableBalance >= amount
+[ ] Deduct from availableBalance
+[ ] Move to pendingBalance
+[ ] Create WithdrawalRequest
+[ ] Create WalletTransaction (DEBIT - PENDING)
+[ ] Wrapped in DB transaction
+
+
+6. WITHDRAWAL PROCESSING (ADMIN)
+--------------------------------
+[ ] Admin approve endpoint
+[ ] Admin reject endpoint
+[ ] On approve:
+    [ ] Transfer via Stripe Connect
+    [ ] Update WithdrawalRequest = COMPLETED
+    [ ] WalletTransaction status = COMPLETED
+[ ] On reject:
+    [ ] Return balance to availableBalance
+    [ ] Update WithdrawalRequest = REJECTED
+    [ ] Update WalletTransaction = FAILED
+
+
+7. STRIPE INTEGRATION
+---------------------
+[+] Stripe Connect enabled
+[+] Seller connected account created
+[+] Seller onboarding completed
+[+] Store stripeAccountId in user table
+[ ] Payout API implemented
+[ ] Webhook handling implemented
+[ ] Handle payout failure properly
+
+
+8. PLATFORM REVENUE TRACKING
+-----------------------------
+[ ] Platform commission stored per order
+[ ] Stripe fee stored per order
+[ ] PlatformTransaction table created
+[ ] PlatformWallet created
+[ ] Platform balance calculation working
+[ ] Withdrawal from platform wallet supported
+
+
+9. SECURITY & SAFETY
+--------------------
+[ ] Prevent double withdrawal
+[ ] Prevent negative balance
+[ ] Use DB transaction everywhere
+[ ] Idempotency implemented
+[ ] Proper role guard (Seller/Admin)
+[ ] Rate limiting withdrawal requests
+[ ] Audit log implemented
+
+
+10. ADVANCED (PRODUCTION-LEVEL)
+-------------------------------
+[ ] Dispute handling
+[ ] Refund handling
+[ ] Partial refund handling
+[ ] Cancellation payout logic
+[ ] Tax calculation
+[ ] Withdrawal fee support
+[ ] Minimum withdrawal amount
+[ ] Maximum withdrawal limit per day
+[ ] Email notifications
+[ ] Admin dashboard for wallet overview
+
+
+FINAL VALIDATION BEFORE PRODUCTION
+----------------------------------
+[ ] Test full payment → clearance → withdrawal flow
+[ ] Test concurrent withdrawal request
+[ ] Test Stripe payout failure
+[ ] Test refund after release
+[ ] Test admin reject withdrawal
+[ ] Test recalculating wallet from transactions
+[ ] Test high volume (100+ orders)

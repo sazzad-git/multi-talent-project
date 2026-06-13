@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Nested Comments Demo</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background: #f7f7f7;
+        padding: 40px;
+      }
+      .comment {
+        background: #fff;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin: 8px 0;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+      }
+      .comment .author {
+        font-weight: bold;
+        color: #333;
+      }
+      .comment .text {
+        margin: 4px 0 8px;
+        color: #555;
+      }
+      .replies {
+        margin-left: 40px;
+        border-left: 2px solid #ddd;
+        padding-left: 16px;
+      }
+      .reply-button {
+        background: none;
+        border: none;
+        color: #007bff;
+        cursor: pointer;
+        padding: 0;
+        font-size: 0.9rem;
+      }
+      .reply-form {
+        margin-top: 8px;
+      }
+      .reply-form input {
+        padding: 6px;
+        font-size: 0.9rem;
+        width: 70%;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+      }
+      .reply-form button {
+        padding: 6px 10px;
+        margin-left: 6px;
+        border: none;
+        background: #007bff;
+        color: white;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Nested Comments (Depth 8 Demo)</h1>
+    <div id="comments-container"></div>
+
+    <script>
+      // Dummy recursive data (8 levels deep, 2–3 comments per level)
+      const comments = [
+        {
+          id: 1,
+          author: 'Alice',
+          text: 'This is the first comment!',
+          replies: [
+            {
+              id: 2,
+              author: 'Bob',
+              text: 'Nice post, Alice!',
+              replies: [
+                {
+                  id: 3,
+                  author: 'Charlie',
+                  text: 'I agree with Bob.',
+                  replies: [
+                    {
+                      id: 4,
+                      author: 'Dana',
+                      text: "Let's go even deeper...",
+                      replies: [
+                        {
+                          id: 5,
+                          author: 'Eve',
+                          text: 'Depth 5 reached.',
+                          replies: [],
+                        },
+                        {
+                          id: 12,
+                          author: 'Karl',
+                          text: "I'm at depth 4 too!",
+                          replies: [],
+                        },
+                      ],
+                    },
+                    {
+                      id: 13,
+                      author: 'Liam',
+                      text: 'Back to depth 3.',
+                      replies: [],
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              id: 14,
+              author: 'Mia',
+              text: 'Another top-level reply.',
+              replies: [],
+            },
+          ],
+        },
+        {
+          id: 15,
+          author: 'Noah',
+          text: 'Second top-level comment.',
+          replies: [
+            {
+              id: 16,
+              author: 'Olivia',
+              text: 'Reply to Noah.',
+              replies: [
+                {
+                  id: 17,
+                  author: 'Pete',
+                  text: 'Reply to Olivia.',
+                  replies: [],
+                },
+              ],
+            },
+          ],
+        },
+      ];
+
+      // Recursive render function
+      function renderComments(comments) {
+        const container = document.createElement('div');
+        comments.forEach((comment) => {
+          const el = document.createElement('div');
+          el.classList.add('comment');
+          el.innerHTML = `
+          <div class="author">${comment.author}</div>
+          <div class="text">${comment.text}</div>
+          <button class="reply-button" onclick="toggleReplyForm(${comment.id})">Reply</button>
+          <div class="reply-form" id="reply-form-${comment.id}" style="display:none;">
+            <input type="text" placeholder="Write a reply...">
+            <button onclick="alert('Reply submitted!')">Send</button>
+          </div>
+        `;
+
+          if (comment.replies && comment.replies.length > 0) {
+            const repliesContainer = document.createElement('div');
+            repliesContainer.classList.add('replies');
+            repliesContainer.appendChild(renderComments(comment.replies));
+            el.appendChild(repliesContainer);
+          }
+
+          container.appendChild(el);
+        });
+        return container;
+      }
+
+      function toggleReplyForm(id) {
+        const form = document.getElementById(`reply-form-${id}`);
+        form.style.display = form.style.display === 'none' ? 'block' : 'none';
+      }
+
+      document
+        .getElementById('comments-container')
+        .appendChild(renderComments(comments));
+    </script>
+  </body>
+</html>

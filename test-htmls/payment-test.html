@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Stripe Payment Test</title>
+    <script src="https://js.stripe.com/v3/"></script>
+    <style>
+      body {
+        font-family: 'Segoe UI', sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        background: #f7f9fb;
+        margin: 0;
+      }
+      .card {
+        background: #fff;
+        padding: 30px;
+        border-radius: 12px;
+        box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        width: 400px;
+      }
+      h2 {
+        text-align: center;
+        margin-bottom: 20px;
+      }
+      #card-element {
+        border: 1px solid #ddd;
+        padding: 12px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+      }
+      button {
+        width: 100%;
+        background: #635bff;
+        color: white;
+        border: none;
+        padding: 12px;
+        border-radius: 6px;
+        font-size: 16px;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #5348ff;
+      }
+      #message {
+        margin-top: 15px;
+        text-align: center;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h2>Stripe Payment Test</h2>
+      <form id="payment-form">
+        <div id="card-element"></div>
+        <button id="submit">Pay Now</button>
+      </form>
+      <div id="message"></div>
+    </div>
+
+    <script>
+      // ✅ Replace with your actual client_secret from your backend
+      const clientSecret =
+        'pi_3T4D8xBXvZ8VHrzm0feibf1O_secret_9cc5FSAd6rFATtk3khiZY4wxz';
+
+      const stripe = Stripe(
+        'pk_test_51SzDp4BXvZ8VHrzmT9fagNeToCZCXJCmL9sNhZ99amx4vdDLmuKv7TYvI4QIYLpNkUIv9zPYksxEXHeS0hCIGRyW00EP3b9Amf',
+      ); // ⚠️ Replace with your own publishable key
+      const elements = stripe.elements();
+      const card = elements.create('card', {
+        hidePostalCode: true,
+        style: {
+          base: {
+            fontSize: '16px',
+            color: '#32325d',
+            '::placeholder': { color: '#a0aec0' },
+          },
+        },
+      });
+      
+      card.mount('#card-element');
+
+      const form = document.getElementById('payment-form');
+      const messageDiv = document.getElementById('message');
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        messageDiv.textContent = 'Processing payment...';
+
+        const { paymentIntent, error } = await stripe.confirmCardPayment(
+          clientSecret,
+          {
+            payment_method: {
+              card: card,
+            },
+          },
+        );
+
+        if (error) {
+          console.error(error);
+          messageDiv.textContent = '❌ ' + error.message;
+        } else if (paymentIntent.status === 'succeeded') {
+          messageDiv.textContent = '✅ Payment successful!';
+        } else {
+          messageDiv.textContent = '⚠️ Payment status: ' + paymentIntent.status;
+        }
+      });
+    </script>
+  </body>
+</html>

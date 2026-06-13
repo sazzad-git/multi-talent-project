@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "MessageType" ADD VALUE 'REJECT_CANCEL_REQUEST';

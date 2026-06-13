@@ -1,0 +1,1162 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextSearchPostgres"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                  String    @id @default(cuid())
+  created_at          DateTime  @default(now()) @db.Timestamptz
+  updated_at          DateTime  @default(now()) @db.Timestamptz
+  user_id             String
+  type                String?
+  provider            String?
+  provider_account_id String?
+  refresh_token       String?
+  access_token        String?
+  expires_at          DateTime? @db.Timestamptz
+  token_type          String?
+  scope               String?
+  id_token            String?
+  session_state       String?
+  user                User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([provider, provider_account_id])
+  @@map("accounts")
+}
+
+enum MemberStatus {
+  Warn
+  Suspend
+  Ban
+}
+
+model User {
+  id                    String        @id @default(cuid())
+  created_at            DateTime      @default(now()) @db.Timestamptz
+  updated_at            DateTime      @default(now()) @db.Timestamptz
+  deleted_at            DateTime?     @db.Timestamptz
+  status                Int?          @default(1) @db.SmallInt
+  approved_at           DateTime?
+  availability          String?
+  email                 String?       @unique
+  username              String?       @unique
+  name                  String?       @db.VarChar(255)
+  first_name            String?       @db.VarChar(255)
+  last_name             String?       @db.VarChar(255)
+  password              String?       @db.VarChar(255)
+  domain                String?       @unique
+  avatar                String?
+  phone_number          String?
+  country               String?
+  state                 String?
+  city                  String?
+  address               String?
+  zip_code              String?
+  gender                String?
+  date_of_birth         DateTime?     @db.Date
+  billing_id            String?
+  stripe_account_id     String?
+  onboarding_completed  Boolean?      @default(false)
+  type                  String?       @default("user")
+  email_verified_at     DateTime?
+  is_two_factor_enabled Int?          @default(0)
+  two_factor_secret     String?
+  member_status         MemberStatus?
+  // updated user info
+  title                 String?
+  about                 String?
+  skils                 String[]
+  experience            String?
+  instrument            String[]
+  language              String[]
+  experiences           Json?         @default("[]")
+  certificates          Json?         @default("[]")
+  // end Updated User info
+
+  //  some required fields for admin service
+  active_orders              Int?   @default(0)
+  late                       Int?   @default(0)
+  cancelled                  Int?   @default(0) // buyar cancelled
+  buyer_completed_order      Int?   @default(0)
+  buyer_average_rating       Float? @default(0) //buyer average ratings
+  cancelled_by_service_owner Int?   @default(0) // service owner cancelled
+  delivered                  Int?   @default(0)
+  // end some required fields for admin service
+
+  order_completed           Int?           @default(0)
+  average_rating            Float?         @default(0) //seller ratings
+  total_earnings            Decimal?       @default(0) @db.Decimal(10, 2) //seller earnings
+  total_reviews             Int?           @default(0)
+  total_spent               Decimal?       @default(0) @db.Decimal(10, 2) //buyer paid
+  earning_email             Boolean?       @default(false)
+  earning_push              Boolean?       @default(false)
+  message_email             Boolean?       @default(false)
+  message_push              Boolean?       @default(false)
+  online_status             String?        @default("inactive")
+  order_email               Boolean?       @default(false)
+  order_push                Boolean?       @default(false)
+  promo_email               Boolean?       @default(false)
+  promo_push                Boolean?       @default(false)
+  last_online_at            DateTime?      @db.Timestamptz(6)
+  login_sessions            Session[]
+  accounts                  Account[]
+  creator_conversations     Conversation[] @relation("creator")
+  participant_conversations Conversation[] @relation("participant")
+  receiver_messages         Message[]      @relation("receiver")
+  sender_messages           Message[]      @relation("sender")
+
+  orders_as_order_user    Order[]              @relation("OrderUser")
+  orders_as_service_owner Order[]              @relation("ServiceOwner")
+  payment_transactions    PaymentTransaction[]
+  given_reviews           Review[]             @relation("givenReviews")
+  received_reviews        Review[]             @relation("receivedReviews")
+  role_users              RoleUser[]
+  roles                   Role[]
+  services                Service[]
+  ucodes                  Ucode[]
+  user_payment_methods    UserPaymentMethod[]
+  user_settings           UserSetting[]
+  // New portfolio model
+  portfolios              Portfolio[]
+
+  deliveries        Delivery[]        @relation("delivered_by")
+  deliveries_for    Delivery[]        @relation("delivered_for")
+  revision_requests RevisionRequest[] @relation("revision_requests")
+
+  // favorite services
+  favorite_services FavoriteService[]
+  reported_services ReportedService[] @relation("reported_services")
+
+  // unavailability
+  unavailability Unavailability?
+
+  // wallet
+  wallet        Wallet?
+  sent_tips     Tip[]   @relation("TipSender")
+  received_tips Tip[]   @relation("TipReceiver")
+
+  // Dispute
+  initiated_disputes OrderDispute[]      @relation("DisputeRequester")
+  comments           Comments[]
+  withdrawalRequests WithdrawalRequest[]
+
+  // notifications
+  sent_notifications     Notification[] @relation("notification_sender")
+  received_notifications Notification[] @relation("notification_receiver")
+
+  // push subscriptions
+  push_subscriptions UserPushSubscription[]
+
+  // deleted account snapshot for data retention after account deletion
+  deleted_account_snapshot Json?
+
+  @@map("users")
+}
+
+//Portfolio Model
+model Portfolio {
+  id         String   @id @default(cuid())
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
+
+  title       String
+  description String?  @db.Text
+  thumbnail   String?
+  audio_demo  String?
+  tags        String[]
+
+  user_id String
+  user    User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("portfolios")
+}
+
+model Ucode {
+  id         String    @id @default(cuid())
+  created_at DateTime  @default(now())
+  updated_at DateTime  @default(now())
+  status     Int?      @default(1) @db.SmallInt
+  user_id    String?
+  token      String?
+  email      String?
+  expired_at DateTime?
+  user       User?     @relation(fields: [user_id], references: [id])
+
+  @@map("ucodes")
+}
+
+model Role {
+  id               String           @id @default(cuid())
+  created_at       DateTime         @default(now())
+  updated_at       DateTime         @default(now())
+  deleted_at       DateTime?
+  status           Int?             @default(1) @db.SmallInt
+  title            String?
+  name             String?
+  user_id          String?
+  permission_roles PermissionRole[]
+  role_users       RoleUser[]
+  user             User?            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  permissions      Permission[]     @relation("PermissionToRole")
+
+  @@map("roles")
+}
+
+model Permission {
+  id               String           @id @default(cuid())
+  created_at       DateTime         @default(now())
+  updated_at       DateTime         @default(now())
+  deleted_at       DateTime?
+  status           Int?             @default(1) @db.SmallInt
+  title            String?
+  action           String?
+  subject          String?
+  conditions       String?
+  fields           String?
+  permission_roles PermissionRole[]
+  roles            Role[]           @relation("PermissionToRole")
+
+  @@map("permissions")
+}
+
+model PermissionRole {
+  created_at    DateTime   @default(now())
+  updated_at    DateTime   @default(now())
+  permission_id String
+  role_id       String
+  permission    Permission @relation(fields: [permission_id], references: [id], onDelete: Cascade)
+  role          Role       @relation(fields: [role_id], references: [id], onDelete: Cascade)
+
+  @@id([permission_id, role_id])
+  @@map("permission_roles")
+}
+
+model RoleUser {
+  created_at DateTime @default(now())
+  updated_at DateTime @default(now())
+  role_id    String
+  user_id    String
+  role       Role     @relation(fields: [role_id], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([role_id, user_id])
+  @@map("role_users")
+}
+
+// model NotificationEvent {
+//   id            String         @id @default(cuid())
+//   created_at    DateTime       @default(now()) @db.Timestamptz
+//   updated_at    DateTime       @default(now()) @db.Timestamptz
+//   deleted_at    DateTime?      @db.Timestamptz
+//   status        Int?           @default(1) @db.SmallInt
+//   type          String?
+//   text          String?
+//   notifications Notification[]
+
+//   @@map("notification_events")
+// }
+
+// model Notification {
+//   id                    String             @id @default(cuid())
+//   created_at            DateTime           @default(now()) @db.Timestamptz
+//   updated_at            DateTime           @default(now()) @db.Timestamptz
+//   deleted_at            DateTime?          @db.Timestamptz
+//   read_at               DateTime?          @db.Timestamptz
+//   status                Int?               @default(1) @db.SmallInt
+//   sender_id             String?
+//   receiver_id           String?
+//   notification_event_id String?
+//   entity_id             String?
+//   notification_event    NotificationEvent? @relation(fields: [notification_event_id], references: [id])
+//   receiver              User?              @relation("receiver", fields: [receiver_id], references: [id])
+//   sender                User?              @relation("sender", fields: [sender_id], references: [id])
+
+//   @@map("notifications")
+// }
+
+enum NotificationType {
+  // Chat
+  CHAT_NEW_MESSAGE
+  CHAT_ORDER_MESSAGE
+
+  // Order Workflow
+  ORDER_REQUIREMENTS_SUBMITTED
+  ORDER_DELIVERY_SUBMITTED
+  ORDER_REVISION_REQUESTED
+  ORDER_DELIVERY_ACCEPTED
+  ORDER_TIME_EXTENSION_REQUESTED
+  ORDER_TIME_EXTENSION_RESPONDED
+  ORDER_EXTRA_SERVICE_OFFERED
+  ORDER_EXTRA_SERVICE_RESPONDED
+  ORDER_CANCEL_REQUESTED
+  ORDER_CANCEL_RESPONDED
+  ORDER_DISPUTE_ESCALATED
+  ORDER_TIP_CREATED
+  ORDER_PLACED
+  ORDER_EXTRA_SERVICE_PAID
+  ORDER_TIP_PAID
+
+  // Account
+  ACCOUNT_MEMBER_STATUS_UPDATED
+
+  // Service
+  SERVICE_MODERATION_DISABLED
+  SERVICE_MODERATION_ENABLED
+  SERVICE_MODERATION_WARNED
+
+  // Admin
+  ADMIN_SERVICE_REPORT_CREATED
+
+  // Promotional
+  PROMOTIONAL_NOTIFICATION
+}
+
+enum NotificationReferenceType {
+  ORDER
+  CONVERSATION
+  SERVICE
+  DISPUTE
+  REPORT
+  MESSAGE
+  USER
+  TIP
+  EXTENSION
+  OFFER
+  PROMOTION
+}
+
+model Notification {
+  id         String    @id @default(cuid())
+  created_at DateTime  @default(now()) @db.Timestamptz
+  updated_at DateTime  @default(now()) @db.Timestamptz
+  deleted_at DateTime? @db.Timestamptz
+  read_at    DateTime? @db.Timestamptz
+
+  notification_type NotificationType
+  reference_type    NotificationReferenceType
+  reference_id      String
+
+  sender_id   String?
+  receiver_id String?
+
+  title    String?
+  text     String?
+  metadata Json?
+
+  status Int? @default(1) @db.SmallInt
+
+  sender   User? @relation("notification_sender", fields: [sender_id], references: [id])
+  receiver User? @relation("notification_receiver", fields: [receiver_id], references: [id])
+
+  @@index([receiver_id, created_at])
+  @@index([receiver_id, read_at])
+  @@index([notification_type])
+  @@index([reference_type, reference_id])
+  @@map("notifications")
+}
+
+model UserPaymentMethod {
+  id                String    @id @default(cuid())
+  created_at        DateTime  @default(now()) @db.Timestamptz
+  updated_at        DateTime  @default(now()) @db.Timestamptz
+  deleted_at        DateTime? @db.Timestamptz
+  user_id           String?
+  payment_method_id String?
+  checkout_id       String?
+  user              User?     @relation(fields: [user_id], references: [id])
+
+  @@map("user_payment_methods")
+}
+
+model PaymentTransaction {
+  id         String    @id @default(cuid())
+  created_at DateTime  @default(now()) @db.Timestamptz
+  updated_at DateTime  @default(now()) @db.Timestamptz
+  deleted_at DateTime? @db.Timestamptz
+  store_id   String?
+  user_id    String?
+  order_id   String?
+  type       String?   @default("order")
+
+  withdraw_via     String?  @default("wallet")
+  provider         String?
+  reference_number String?
+  status           String?  @default("pending")
+  raw_status       String?
+  amount           Decimal?
+  currency         String?
+  paid_amount      Decimal?
+  paid_currency    String?
+  user             User?    @relation(fields: [user_id], references: [id])
+
+  @@map("payment_transactions")
+}
+
+enum MessageType {
+  TEXT // A regular text message
+  REQUIREMENTS // A message that only contains rquirements file
+  DELIVERY // A formal delivery of work
+  REVISION_REQUEST // A request for revision from the buyer
+  DELIVERY_ACCEPTED // Buyer accepts the delivery
+  TIP // A tip from the buyer
+  TIME_EXTENSION_REQUEST // Request to extend the delivery time
+  TIME_EXTENSION_RESPONSE // Response to the extension request (accepted/rejected)
+  EXTRA_SERVICE_OFFER // Seller offers an extra service for a price
+  EXTRA_SERVICE_RESPONSE // Buyer's response to the offer (accepted/rejected)
+  DISPUTE_ESCALATION // A dispute is raised
+  ORDER_CANCEL_REQUEST // A request to cancel the order
+  REJECT_CANCEL_REQUEST // Rejection of a cancellation request
+  ORDER_CANCEL_RESPONSE // Response to the cancellation request
+}
+
+model Message {
+  id              String         @id @default(cuid())
+  created_at      DateTime       @default(now()) @db.Timestamptz
+  updated_at      DateTime       @default(now()) @db.Timestamptz
+  deleted_at      DateTime?
+  status          MessageStatus? @default(PENDING)
+  sender_id       String?
+  receiver_id     String?
+  conversation_id String?
+  message         String?
+  is_read         Boolean        @default(false)
+  read_at         DateTime?      @db.Timestamptz
+  type            String         @default("message")
+  message_type    MessageType    @default(TEXT)
+  metadata        Json?
+  attachments     Attachment[]
+  conversation    Conversation?  @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  receiver        User?          @relation("receiver", fields: [receiver_id], references: [id])
+  sender          User?          @relation("sender", fields: [sender_id], references: [id])
+  comments        Comments[]
+
+  @@map("messages")
+}
+
+model Tip {
+  id             String   @id @default(cuid())
+  created_at     DateTime @default(now()) @db.Timestamptz
+  amount         Decimal  @db.Decimal(10, 2)
+  currency       String   @default("USD")
+  transaction_id String? // Payment gateway transaction id
+  status         String   @default("PENDING") // PAID, FAILED etc.
+
+  // cron jobs
+  clearance_status ClearanceStatus @default(pending)
+  stripe_fee Decimal? @default(0) @db.Decimal(15, 2)
+  net_amount Decimal? @default(0) @db.Decimal(15, 2)
+
+  order_id    String
+  order       Order  @relation(fields: [order_id], references: [id])
+  sender_id   String
+  sender      User   @relation("TipSender", fields: [sender_id], references: [id])
+  receiver_id String
+  receiver    User   @relation("TipReceiver", fields: [receiver_id], references: [id])
+
+  @@map("tips")
+}
+
+model Attachment {
+  id         String    @id @default(cuid())
+  created_at DateTime  @default(now()) @db.Timestamptz
+  updated_at DateTime  @default(now()) @db.Timestamptz
+  deleted_at DateTime? @db.Timestamptz
+  name       String?
+  type       String?
+  size       Int?
+  file       String?
+  file_alt   String?
+  message_id String
+  message    Message   @relation(fields: [message_id], references: [id])
+
+  @@map("attachments")
+}
+
+enum ConversationType {
+  inbox
+  order_page
+}
+
+model Conversation {
+  id             String           @id @default(cuid())
+  created_at     DateTime         @default(now()) @db.Timestamptz
+  updated_at     DateTime         @default(now()) @db.Timestamptz
+  deleted_at     DateTime?        @db.Timestamptz
+  creator_id     String?
+  participant_id String?
+  order_id       String?          @unique
+  service_id     String?
+  creator        User?            @relation("creator", fields: [creator_id], references: [id])
+  order          Order?           @relation(fields: [order_id], references: [id])
+  participant    User?            @relation("participant", fields: [participant_id], references: [id])
+  service        Service?         @relation(fields: [service_id], references: [id])
+  messages       Message[]
+  type           ConversationType @default(inbox)
+
+  @@map("conversations")
+}
+
+model Faq {
+  id         String    @id @default(cuid())
+  created_at DateTime  @default(now()) @db.Timestamptz
+  updated_at DateTime  @default(now()) @db.Timestamptz
+  deleted_at DateTime? @db.Timestamptz
+  status     Int?      @default(1) @db.SmallInt
+  sort_order Int?      @default(0)
+  question   String?
+  answer     String?
+
+  @@map("faqs")
+}
+
+model Contact {
+  id           String    @id @default(cuid())
+  created_at   DateTime  @default(now()) @db.Timestamptz
+  updated_at   DateTime  @default(now()) @db.Timestamptz
+  deleted_at   DateTime? @db.Timestamptz
+  first_name   String?
+  last_name    String?
+  email        String?
+  phone_number String?
+  message      String?
+
+  @@map("contacts")
+}
+
+model SocialMedia {
+  id         String    @id @default(cuid())
+  created_at DateTime  @default(now()) @db.Timestamptz
+  updated_at DateTime  @default(now()) @db.Timestamptz
+  deleted_at DateTime? @db.Timestamptz
+  status     Int?      @default(1) @db.SmallInt
+  sort_order Int?      @default(0)
+  name       String?
+  url        String?
+  icon       String?
+
+  @@map("social_medias")
+}
+
+model WebsiteInfo {
+  id                  String    @id @default(cuid())
+  created_at          DateTime  @default(now()) @db.Timestamptz
+  updated_at          DateTime  @default(now()) @db.Timestamptz
+  deleted_at          DateTime? @db.Timestamptz
+  name                String?
+  phone_number        String?
+  email               String?
+  address             String?
+  logo                String?
+  favicon             String?
+  copyright           String?
+  cancellation_policy String?
+
+  @@map("website_infos")
+}
+
+model Setting {
+  id            String        @id @default(cuid())
+  created_at    DateTime      @default(now()) @db.Timestamptz
+  updated_at    DateTime      @default(now()) @db.Timestamptz
+  deleted_at    DateTime?     @db.Timestamptz
+  category      String?
+  label         String?
+  description   String?
+  key           String?       @unique
+  default_value String?
+  user_settings UserSetting[]
+
+  @@map("settings")
+}
+
+model UserSetting {
+  id         String    @id @default(cuid())
+  created_at DateTime  @default(now()) @db.Timestamptz
+  updated_at DateTime  @default(now()) @db.Timestamptz
+  deleted_at DateTime? @db.Timestamptz
+  user_id    String?
+  setting_id String?
+  value      String?
+  setting    Setting?  @relation(fields: [setting_id], references: [id])
+  user       User?     @relation(fields: [user_id], references: [id])
+
+  @@map("user_settings")
+}
+
+enum ServiceStatus {
+  Active
+  Draft
+  Paused
+  Under_Review
+}
+
+model Service {
+  id                           String         @id @default(cuid())
+  step_number                  String?
+  title                        String?
+  description                  String?
+  talent                       String?
+  category                     String?
+  genres                       String?
+  sound_type                   String?
+  tags                         String[]
+  basic_price                  Float?
+  basic_description            String?
+  basic_duration               String?
+  basic_delivery_time          String?
+  basic_number_of_revisions    String?
+  basic_hq_audio               Boolean?
+  basic_backing_track_sync     Boolean?
+  basic_priority_support       Boolean?
+  standard_price               Float?
+  standard_description         String?
+  standard_duration            String?
+  standard_delivery_time       String?
+  standard_number_of_revisions String?
+  standard_hq_audio            Boolean?
+  standard_backing_track_sync  Boolean?
+  standard_priority_support    Boolean?
+  premium_price                Float?
+  premium_description          String?
+  premium_duration             String?
+  premium_delivery_time        String?
+  premium_number_of_revisions  String?
+  premium_hq_audio             Boolean?
+  premium_backing_track_sync   Boolean?
+  premium_priority_support     Boolean?
+  extra_services               Json?
+  faqs                         Json?
+  thumbnails                   String[]
+  audio_demos                  String[]
+  buyer_requirements           Json?
+  warn                         Boolean?       @default(false)
+  disable                      Boolean?       @default(false)
+  publish                      Boolean?       @default(false)
+  user_id                      String
+  created_at                   DateTime       @default(now()) @db.Timestamptz
+  updated_at                   DateTime       @updatedAt @db.Timestamptz
+  average_rating               Float          @default(0)
+  total_reviews                Int            @default(0)
+  views                        Int?           @default(0)
+  total_earnings               Decimal?       @default(0) @db.Decimal(10, 2) //service total earnings
+  status                       ServiceStatus  @default(Draft)
+  conversations                Conversation[]
+  orders                       Order[]
+  reviews                      Review[]
+  user                         User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  // favorite
+  favorited_by      FavoriteService[]
+  reported_services ReportedService[] @relation("reported_services")
+
+  @@map("services")
+}
+
+model Session {
+  id            String   @id @default(cuid())
+  user_id       String
+  device        String?
+  ip            String?
+  created_at    DateTime @default(now()) @db.Timestamptz
+  updated_at    DateTime @updatedAt @db.Timestamptz
+  access_token  String?
+  user_agent    String?
+  refresh_token String?
+  user          User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id               String   @id @default(cuid())
+  created_at       DateTime @default(now()) @db.Timestamptz
+  updated_at       DateTime @default(now()) @db.Timestamptz
+  rating           Int
+  comment          String?
+  reviewed_by_id   String
+  service_owner_id String
+  service_id       String
+  order_id         String?
+  reviewed_by      User     @relation("givenReviews", fields: [reviewed_by_id], references: [id], onDelete: Cascade)
+  order            Order?   @relation(fields: [order_id], references: [id])
+  service          Service  @relation(fields: [service_id], references: [id], onDelete: Cascade)
+  service_owner    User     @relation("receivedReviews", fields: [service_owner_id], references: [id], onDelete: Cascade)
+
+  @@index([service_id, order_id, reviewed_by_id], name: "service_order_review_by_idx")
+  @@map("reviews")
+}
+
+enum category_help_center {
+  Account_Settings_And_Security
+  Orders_and_Disputes
+  Payments_and_Earnings
+  Dispute_Resolution
+  Policies_and_Support
+}
+
+enum visibility_help_center {
+  public
+  musician
+  artist
+  admin
+}
+
+enum status_help_center {
+  published
+  draft
+}
+
+model HelpCenter {
+  id                String                 @id @default(cuid())
+  created_at        DateTime               @default(now()) @db.Timestamptz
+  updated_at        DateTime               @updatedAt @db.Timestamptz
+  title             String?
+  slug              String?
+  category          category_help_center   @default(Account_Settings_And_Security)
+  visibility        visibility_help_center @default(public)
+  status            status_help_center     @default(draft)
+  content           String?
+  short_description String?
+  tags              String[]
+  popular           Boolean                @default(false)
+  featured          Boolean                @default(false)
+
+  @@map("help_centers")
+}
+
+enum OrderStatus {
+  in_progress
+  pending
+  completed
+  delivered
+  cancelled
+  disputed
+}
+
+enum ClearanceStatus {
+  pending
+  processing
+  released
+}
+
+model Order {
+  id               String  @id @default(cuid())
+  order_number     String?
+  service_owner_id String
+  order_user_id    String
+  package_name     String
+  price            Float
+  delivery_time    String
+  revisions        Int
+  track_quantity   Int
+  extra_services   Json
+  subtotal         Float
+  service_fee      Float
+  tax              Float
+  total            Float
+  platform_fee     Float   @default(20)
+
+  stripe_fee Decimal? @default(0) @db.Decimal(15, 2)
+  net_amount Decimal? @default(0) @db.Decimal(15, 2)
+
+  created_at                        DateTime                  @default(now()) @db.Timestamptz
+  updated_at                        DateTime                  @updatedAt @db.Timestamptz
+  is_requirements_pending           Boolean                   @default(true)
+  project_brief                     String?
+  service_id                        String
+  upload_reference_tracks           String[]
+  payment_amount                    Float?
+  payment_date                      DateTime?                 @db.Timestamptz(6)
+  payment_gateway                   String?
+  payment_intent_id                 String?
+  payment_metadata                  Json?
+  payment_method                    String?
+  payment_status                    String?                   @default("pending")
+  refund_status                     String?
+  transaction_id                    String?
+  is_time_extension_requested       Boolean                   @default(false)
+  time_extension_new_deadline       DateTime?                 @db.Timestamptz(6)
+  calculated_delivery_date          DateTime?                 @db.Timestamptz(6)
+  order_completed_date              DateTime?                 @db.Timestamptz
+  status                            OrderStatus               @default(in_progress)
+  has_previous_cancellation_attempt Boolean                   @default(false)
+  delivery_revision_history         DeliveryRevisionHistory[]
+  time_extension_history            TimeExtension[]
+  conversation                      Conversation?
+  order_user                        User                      @relation("OrderUser", fields: [order_user_id], references: [id])
+  service                           Service                   @relation(fields: [service_id], references: [id])
+  user                              User                      @relation("ServiceOwner", fields: [service_owner_id], references: [id])
+  extra_service_offers              ExtraServiceOffer[]
+  reviews                           Review[]
+  deliveries                        Delivery[]
+  revisionRequests                  RevisionRequest[]
+  tips                              Tip[]
+
+  // cron jobs
+  clearance_status ClearanceStatus @default(pending)
+
+  // Dispute
+  disputes OrderDispute[]
+
+  @@map("orders")
+}
+
+enum DisputeStatus {
+  PENDING
+  ACCEPTED_BY_OPPONENT
+  REJECTED_BY_OPPONENT
+  ESCALATED_TO_ADMIN
+  RESOLVED_BY_ADMIN
+}
+
+model OrderDispute {
+  id         String   @id @default(cuid())
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
+
+  status DisputeStatus @default(PENDING)
+
+  dispute_number String?
+
+  order_id String
+  order    Order  @relation(fields: [order_id], references: [id])
+
+  buyer_refund_amount  Decimal? @db.Decimal(15, 2)
+  seller_refund_amount Decimal? @db.Decimal(15, 2)
+
+  requested_by_id String
+  requested_by    User   @relation("DisputeRequester", fields: [requested_by_id], references: [id])
+
+  @@map("order_disputes")
+}
+
+enum DeliveryStatus {
+  pending
+  delivered
+  cancelled
+}
+
+model Delivery {
+  id         String         @id @default(cuid())
+  order_id   String
+  order      Order          @relation(fields: [order_id], references: [id])
+  status     DeliveryStatus @default(pending)
+  files      String[] // URL paths or file IDs (for storing file paths)
+  message    String? // Additional message from the seller or buyer
+  created_at DateTime       @default(now()) @db.Timestamptz
+  updated_at DateTime       @updatedAt @db.Timestamptz
+
+  // Optionally, you can add a relation to the user who delivered the work
+  delivered_by_id String
+  delivered_by    User   @relation("delivered_by", fields: [delivered_by_id], references: [id])
+
+  delivered_for_id String
+  delivered_for    User   @relation("delivered_for", fields: [delivered_for_id], references: [id])
+
+  @@map("deliveries")
+}
+
+// Enum for revision statuses
+enum RevisionStatus {
+  requested
+  in_progress
+  completed
+  rejected
+}
+
+model RevisionRequest {
+  id String @id @default(cuid())
+
+  order_id String
+  order    Order  @relation(fields: [order_id], references: [id])
+
+  requester_id String
+  requester    User   @relation("revision_requests", fields: [requester_id], references: [id]) // User who requested the revision (buyer) 
+
+  message    String? // Reason for requesting revision
+  status     RevisionStatus @default(requested)
+  created_at DateTime       @default(now()) @db.Timestamptz
+  updated_at DateTime       @updatedAt @db.Timestamptz
+
+  @@map("revision_requests")
+}
+
+model DeliveryRevisionHistory {
+  id         String   @id @default(cuid())
+  type       String
+  status     String
+  files      String[]
+  notes      String?
+  created_at DateTime @default(now())
+  order_id   String
+  updated_at DateTime @updatedAt
+  order      Order    @relation(fields: [order_id], references: [id])
+}
+
+model TimeExtension {
+  id            String    @id @default(cuid())
+  order_id      String
+  new_deadline  DateTime  @db.Timestamptz(6)
+  status        String    @default("pending")
+  approval_date DateTime? @db.Timestamptz(6)
+  reason        String?
+  created_at    DateTime  @default(now()) @db.Timestamptz
+  updated_at    DateTime  @updatedAt @db.Timestamptz
+  requested_by  String?
+  updated_by    String?
+  order         Order     @relation(fields: [order_id], references: [id])
+}
+
+enum ExtraServiceStatus {
+  pending // The offer has been sent but not yet responded to
+  accepted // The buyer accepted and paid for the offer
+  rejected // The buyer declined the offer
+  withdrawn // The seller withdrew the offer before a response
+}
+
+model ExtraServiceOffer {
+  id         String   @id @default(cuid())
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
+
+  order_id String
+  title    String
+  price    Float
+
+  status     ExtraServiceStatus @default(pending)
+  message_id String?
+
+  order Order @relation(fields: [order_id], references: [id])
+
+  @@map("extra_service_offers")
+}
+
+enum MessageStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+}
+
+// favorite services model
+model FavoriteService {
+  id         String   @id @default(cuid())
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
+
+  service_id String
+  user_id    String
+
+  service Service @relation(fields: [service_id], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, service_id], name: "user_id_service_id")
+  @@unique([service_id])
+  @@unique([user_id])
+  @@map("favorite_services")
+}
+
+model ReportedService {
+  id          String   @id @default(cuid())
+  created_at  DateTime @default(now()) @db.Timestamptz
+  updated_at  DateTime @default(now()) @db.Timestamptz
+  user_id     String
+  service_id  String
+  description String?
+  reason      String?
+  status      Boolean  @default(true)
+
+  user    User    @relation("reported_services", fields: [user_id], references: [id], onDelete: Cascade)
+  service Service @relation("reported_services", fields: [service_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, service_id])
+  @@map("reported_services")
+}
+
+// set unavailability model
+model Unavailability {
+  id         String   @id @default(cuid())
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
+  user_id    String   @unique
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  unavailable_from DateTime @db.Timestamptz
+  unavailable_to   DateTime @db.Timestamptz
+  reason           String?
+
+  @@map("unavailability")
+}
+
+// Platform Wallet to track total earnings
+model PlatformWallet {
+  id                     String  @id @default(cuid())
+  total_earnings         Decimal @default(0) @db.Decimal(15, 4)
+  available_for_withdraw Decimal @default(0) @db.Decimal(15, 4)
+  total_withdrawals      Decimal @default(0) @db.Decimal(15, 4)
+  pending_earnings       Decimal @default(0) @db.Decimal(15, 4)
+
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
+
+  @@map("platform_wallet")
+}
+
+model Wallet {
+  id                     String   @id @default(cuid())
+  user_id                String?  @unique
+  user                   User?    @relation(fields: [user_id], references: [id])
+  // earnings overview
+  available_for_withdraw Decimal? @default(0) @db.Decimal(15, 4)
+  total_withdrawal       Decimal? @default(0) @db.Decimal(15, 4)
+  total_earnings         Decimal? @default(0) @db.Decimal(15, 4)
+  pending_clearance      Decimal? @default(0) @db.Decimal(15, 4)
+
+  currency   String   @default("usd")
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
+  // transactions Transaction[]
+
+  @@index([user_id])
+  @@map("wallets")
+}
+
+enum TransactionType {
+  STRIPE_PAYMENT // Payment via Stripe
+  WALLET_TOPUP // Adding money to wallet
+  ORDER_PAYMENT // Payment for order
+  WALLET_REFUND // Refund to wallet
+  CASHBACK // Cashback/delivery bonus
+  COMMISSION // Commission earned
+  WALLET_WITHDRAW // Withdraw from wallet
+  PLATFORM_PAYOUT // Platform Payout
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum TransactionDirection {
+  CREDIT
+  DEBIT
+}
+
+model Transaction {
+  id        String                @id @default(cuid())
+  type      TransactionType
+  amount    Decimal
+  status    TransactionStatus     @default(COMPLETED)
+  direction TransactionDirection?
+
+  description  String?
+  reference_id String? // Stripe payment intent ID or booking ID
+
+  // Foreign keys
+  user_id   String
+  wallet_id String?
+  order_id  String?
+
+  // Timestamps
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
+
+  // Relationships
+  // user        User    @relation(fields: [user_id], references: [id])
+  // wallet      Wallet? @relation(fields: [wallet_id], references: [id])
+  // order     Order? @relation(fields: [order_id], references: [id])
+
+  @@index([user_id])
+  @@map("transactions")
+}
+
+model PlatformFee {
+  id                        String   @id @default(cuid())
+  auto_payout               Boolean  @default(false)
+  clearance_time            Int      @default(0)
+  refund_time               Int      @default(0)
+  platform_fee              Decimal  @default(0)
+  artist_platform_fee       Decimal  @default(0)
+  musician_platform_fee     Decimal  @default(0)
+  minimum_withdrawal_amount Decimal  @default(0)
+  created_at                DateTime @default(now()) @db.Timestamptz
+  updated_at                DateTime @updatedAt @db.Timestamptz
+
+  @@map("platform_fees")
+}
+
+enum WithdrawalStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  REJECTED
+  FAILED
+}
+
+// withdrawal model to track withdrawal requests
+model WithdrawalRequest {
+  id         String  @id @default(cuid())
+  request_id String? @unique
+  amount     Decimal @db.Decimal(15, 4)
+
+  status WithdrawalStatus @default(PENDING)
+
+  requested_at DateTime  @default(now()) @db.Timestamptz
+  processed_at DateTime? @db.Timestamptz
+
+  user_id String
+  user    User   @relation(fields: [user_id], references: [id])
+
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @updatedAt @db.Timestamptz
+
+  @@map("withdrawals")
+}
+
+model Comments {
+  id         String    @id @default(cuid())
+  comment    String
+  time       String?
+  user_id    String
+  message_id String
+  parent_id  String?
+  file_name  String?
+  like       Boolean   @default(false)
+  dislike    Boolean   @default(false)
+  created_at DateTime  @default(now()) @db.Timestamptz
+  updated_at DateTime  @updatedAt @db.Timestamptz
+  deleted_at DateTime? @db.Timestamptz
+
+  user     User       @relation(fields: [user_id], references: [id])
+  message  Message    @relation(fields: [message_id], references: [id])
+  parent   Comments?  @relation("CommentToParent", fields: [parent_id], references: [id])
+  comments Comments[] @relation("CommentToParent")
+
+  @@map("comments")
+}
+
+
+model UserPushSubscription {
+  id               String    @id @default(cuid())
+  created_at       DateTime  @default(now()) @db.Timestamptz
+  updated_at       DateTime  @updatedAt @db.Timestamptz
+  user_id          String
+  endpoint         String    @unique
+  p256dh           String
+  auth             String
+  expiration_time  BigInt?
+  user_agent       String?
+  device_id        String?
+  status           Int?      @default(1) @db.SmallInt
+  last_used_at     DateTime? @db.Timestamptz
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, status])
+  @@map("user_push_subscriptions")
+}
